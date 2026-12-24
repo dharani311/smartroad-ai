@@ -1,0 +1,6 @@
+.venv-1/
+__pycache__/
+*.pyc
+backend/smartroad.db
+backend/uploads/
+.env

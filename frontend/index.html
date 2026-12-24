@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SmartRoad-AI — Citizen & Admin Hub</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    :root {
+      --bg: #0b172a; --card: #112240; --card-2: #0f1d35; --border: #1e3a5f;
+      --text: #f8fafc; --muted: #94a3b8; --primary: #0284c7; --primary-h: #0369a1;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, Arial, sans-serif; background: var(--bg); color: var(--text); }
+    header {
+      display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+      padding: 14px 20px; background: var(--card); border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 500;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; }
+    .pill { font-size: 12px; padding: 3px 9px; border-radius: 999px; background: #1e293b; color: #cbd5e1; }
+    .tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+    .tab-btn {
+      width: auto; margin: 0; padding: 8px 14px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--bg); color: var(--muted); cursor: pointer; font-weight: 600;
+    }
+    .tab-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .auth-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 9px 14px; border-radius: 8px; border: none; background: var(--primary); color: #fff;
+      font-weight: 600; cursor: pointer; font-size: 14px;
+    }
+    .btn:hover { background: var(--primary-h); }
+    .btn-ghost { background: transparent; border: 1px solid var(--border); color: var(--text); }
+    .btn-ghost:hover { background: #1e293b; }
+    .btn-sm { padding: 6px 10px; font-size: 12px; }
+    main { max-width: 1280px; margin: 18px auto; padding: 0 16px 32px; }
+    .grid { display: grid; grid-template-columns: 1fr 1.25fr; gap: 18px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 16px; }
+    label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+    input, select, textarea {
+      width: 100%; padding: 9px 10px; margin-bottom: 12px; border-radius: 8px;
+      border: 1px solid #334155; background: var(--bg); color: var(--text); font-size: 14px;
+    }
+    .row { display: flex; gap: 8px; }
+    .row > * { flex: 1; }
+    .map-box {
+      height: 340px; min-height: 340px; border-radius: 10px; border: 1px solid var(--border);
+      margin-bottom: 14px; z-index: 1; background: #1e293b;
+    }
+    .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 16px; }
+    .stat { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; }
+    .stat .num { font-size: 24px; font-weight: 700; margin-top: 4px; }
+    .stat .lbl { font-size: 12px; color: var(--muted); }
+    .complaint { background: var(--card-2); border: 1px solid var(--border); border-radius: 10px; padding: 12px; margin-top: 10px; }
+    .badges { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+    .badge { font-size: 11px; padding: 3px 8px; border-radius: 999px; font-weight: 600; background: #1e293b; color: #e2e8f0; }
+    .sev-High { background: rgba(239,68,68,.18); color: #fca5a5; }
+    .sev-Medium { background: rgba(245,158,11,.18); color: #fcd34d; }
+    .sev-Low { background: rgba(16,185,129,.18); color: #6ee7b7; }
+    .thumb { width: 100%; max-height: 170px; object-fit: cover; border-radius: 8px; margin-top: 8px; cursor: zoom-in; }
+    #photoPreview { display: none; width: 100%; max-height: 170px; object-fit: cover; border-radius: 8px; margin-bottom: 12px; }
+    .hidden { display: none !important; }
+    .lock-box { text-align: center; padding: 48px 20px; }
+    .lock-box p { color: var(--muted); max-width: 480px; margin: 8px auto 18px; }
+    .filters { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+    .filters input, .filters select { width: auto; flex: 1; min-width: 140px; margin: 0; }
+    .list-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+    .modal-bg {
+      position: fixed; inset: 0; background: rgba(2,6,23,.75); display: flex; align-items: center;
+      justify-content: center; padding: 16px; z-index: 1000;
+    }
+    .modal { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 20px; width: 100%; max-width: 400px; }
+    .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .toast {
+      position: fixed; bottom: 18px; right: 18px; background: #0f766e; color: #fff;
+      padding: 10px 14px; border-radius: 8px; font-size: 13px; z-index: 1200; box-shadow: 0 8px 24px rgba(0,0,0,.35);
+    }
+    .warn-banner {
+      background: #451a03; border: 1px solid #b45309; color: #fde68a;
+      padding: 10px 14px; border-radius: 10px; margin-bottom: 14px; font-size: 13px;
+    }
+    #lightboxImg { max-width: 92vw; max-height: 85vh; border-radius: 10px; }
+    @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } .stats { grid-template-columns: repeat(2, 1fr); } }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span>SmartRoad-AI</span>
+      <span class="pill">Multi-User Hub</span>
+    </div>
+    <div class="tabs">
+      <button id="tabCitizen" class="tab-btn active" onclick="switchTab('citizen')">Citizen Portal</button>
+      <button id="tabAdmin" class="tab-btn" onclick="switchTab('admin')">Admin Dashboard</button>
+    </div>
+    <div id="authBar" class="auth-bar"></div>
+  </header>
+
+  <main>
+    <div id="apiBanner" class="warn-banner hidden"></div>
+
+    <section id="citizenView">
+      <div class="grid">
+        <div class="card">
+          <h3>Report a Road Issue</h3>
+          <p style="font-size:13px; color:var(--muted); margin-top:0;">Click anywhere on the Chennai map to auto-fill GPS coordinates.</p>
+          <div id="citizenLoginNotice" class="hidden" style="background:#172554; border:1px solid #1e40af; padding:10px; border-radius:8px; margin-bottom:12px; font-size:13px;">
+            Please login or sign up as a <strong>Citizen</strong> to submit complaints.
+            <button class="btn btn-sm" style="margin-left:8px;" onclick="openAuthModal('login')">Login / Sign Up</button>
+          </div>
+          <form id="complaintForm">
+            <label for="title">Complaint Title</label>
+            <input id="title" type="text" placeholder="e.g., Deep pothole near T. Nagar bus stop" required />
+            <label for="issueType">Issue Type (Auto Severity)</label>
+            <select id="issueType">
+              <option value="Pothole">Pothole — High Severity</option>
+              <option value="Drainage Block">Drainage Block — Medium Severity</option>
+              <option value="Road Crack">Road Crack — Low Severity</option>
+            </select>
+            <label for="description">Description</label>
+            <textarea id="description" rows="2" placeholder="Describe the damage..." required></textarea>
+            <div class="row">
+              <div><label for="lat">Latitude</label><input id="lat" type="number" step="any" placeholder="13.0827" required /></div>
+              <div><label for="lng">Longitude</label><input id="lng" type="number" step="any" placeholder="80.2707" required /></div>
+            </div>
+            <button type="button" class="btn btn-ghost btn-sm" style="margin-bottom:12px;" onclick="useMyLocation()">Use My Location</button>
+            <label for="photo">Road Damage Photo (max 5MB)</label>
+            <input id="photo" type="file" accept="image/*" capture="environment" />
+            <img id="photoPreview" alt="Preview" />
+            <button type="submit" class="btn" style="width:100%;">Submit Complaint</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="list-head">
+            <h3 style="margin:0;">Live Map & Submitted Complaints</h3>
+            <div class="row" style="max-width:240px;">
+              <button id="btnAllComplaints" type="button" class="btn btn-sm" onclick="setMineFilter(false)">All</button>
+              <button id="btnMyComplaints" type="button" class="btn btn-ghost btn-sm" onclick="setMineFilter(true)">My Reports</button>
+            </div>
+          </div>
+          <div id="citizenMap" class="map-box"></div>
+          <div id="citizenList"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="adminView" class="hidden">
+      <div id="adminLocked" class="card lock-box">
+        <h2>Admin Dashboard Locked</h2>
+        <p>Authorized Admin credentials are required to view and update complaint statuses.</p>
+        <button class="btn" onclick="openAuthModal('login', true)">Login as Admin</button>
+      </div>
+
+      <div id="adminContent" class="hidden">
+        <div class="stats">
+          <div class="stat"><div class="lbl">Total Complaints</div><div id="stTotal" class="num">0</div></div>
+          <div class="stat"><div class="lbl">Pending</div><div id="stPending" class="num" style="color:#fcd34d;">0</div></div>
+          <div class="stat"><div class="lbl">Under Review</div><div id="stReview" class="num" style="color:#38bdf8;">0</div></div>
+          <div class="stat"><div class="lbl">Resolved</div><div id="stResolved" class="num" style="color:#6ee7b7;">0</div></div>
+        </div>
+        <div class="grid">
+          <div class="card">
+            <h3>Admin Map Overview</h3>
+            <div id="adminMap" class="map-box" style="height:460px; min-height:460px;"></div>
+          </div>
+          <div class="card">
+            <h3>Manage Complaints</h3>
+            <div class="filters">
+              <input id="adminSearch" type="text" placeholder="Search title or reporter..." oninput="loadAndRender()" />
+              <select id="adminStatusFilter" onchange="loadAndRender()">
+                <option value="All">All Status</option>
+                <option value="Pending">Pending</option>
+                <option value="Under Review">Under Review</option>
+                <option value="Resolved">Resolved</option>
+              </select>
+            </div>
+            <div id="adminList"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="authModal" class="modal-bg hidden">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 id="authTitle" style="margin:0;">Login</h3>
+        <button class="btn btn-ghost btn-sm" onclick="closeAuthModal()">✕</button>
+      </div>
+      <div class="row" style="margin-bottom:12px;">
+        <button id="modeLoginBtn" class="btn btn-sm" onclick="setAuthMode('login')">Login</button>
+        <button id="modeSignupBtn" class="btn btn-ghost btn-sm" onclick="setAuthMode('signup')">Sign Up (Citizen)</button>
+      </div>
+      <form id="authForm">
+        <div id="nameWrap" class="hidden">
+          <label for="authName">Full Name</label>
+          <input id="authName" type="text" placeholder="Your name" />
+        </div>
+        <label for="authEmail">Email</label>
+        <input id="authEmail" type="email" placeholder="name@example.com" required />
+        <label for="authPass">Password</label>
+        <input id="authPass" type="password" placeholder="Enter password" required />
+        <button type="submit" class="btn" style="width:100%;">Continue</button>
+      </form>
+    </div>
+  </div>
+
+  <div id="lightbox" class="modal-bg hidden" onclick="this.classList.add('hidden')">
+    <img id="lightboxImg" src="" alt="Zoomed road damage" />
+  </div>
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    let currentUser = null;
+    let complaints = [];
+    let authMode = "login";
+    let mineOnly = false;
+    let mapsReady = false;
+    let citizenMap = null, adminMap = null;
+    let tempPin = null, citizenMarkers = [], adminMarkers = [];
+
+    const showToast = (msg) => {
+      const t = document.getElementById("toast");
+      t.textContent = msg; t.classList.remove("hidden");
+      clearTimeout(window.__t); window.__t = setTimeout(() => t.classList.add("hidden"), 2600);
+    };
+
+    const api = (path, opts = {}) => fetch(path, { credentials: "same-origin", ...opts });
+
+    function initMaps() {
+      if (mapsReady || typeof L === "undefined") return;
+      citizenMap = L.map("citizenMap").setView([13.0604, 80.2496], 12);
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: "© OpenStreetMap" }).addTo(citizenMap);
+      citizenMap.on("click", (e) => {
+        document.getElementById("lat").value = e.latlng.lat.toFixed(6);
+        document.getElementById("lng").value = e.latlng.lng.toFixed(6);
+        if (tempPin) citizenMap.removeLayer(tempPin);
+        tempPin = L.marker(e.latlng).addTo(citizenMap).bindPopup("Selected location").openPopup();
+      });
+
+      adminMap = L.map("adminMap").setView([13.0604, 80.2496], 12);
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: "© OpenStreetMap" }).addTo(adminMap);
+      mapsReady = true;
+    }
+
+    function refreshMaps() {
+      if (!mapsReady) initMaps();
+      if (!mapsReady) return;
+      requestAnimationFrame(() => {
+        citizenMap.invalidateSize();
+        adminMap.invalidateSize();
+      });
+    }
+
+    function useMyLocation() {
+      if (!navigator.geolocation) return showToast("Geolocation not supported.");
+      navigator.geolocation.getCurrentPosition((pos) => {
+        const lat = pos.coords.latitude.toFixed(6), lng = pos.coords.longitude.toFixed(6);
+        document.getElementById("lat").value = lat; document.getElementById("lng").value = lng;
+        if (citizenMap) {
+          citizenMap.setView([lat, lng], 15);
+          if (tempPin) citizenMap.removeLayer(tempPin);
+          tempPin = L.marker([lat, lng]).addTo(citizenMap).bindPopup("Your GPS location").openPopup();
+        }
+        showToast("GPS coordinates filled.");
+      }, () => showToast("Location permission denied."));
+    }
+
+    const photoInput = document.getElementById("photo");
+    const photoPreview = document.getElementById("photoPreview");
+    photoInput.addEventListener("change", () => {
+      const file = photoInput.files[0];
+      if (!file) { photoPreview.style.display = "none"; photoPreview.src = ""; return; }
+      if (file.size > 5 * 1024 * 1024) { alert("Photo must be under 5MB."); photoInput.value = ""; photoPreview.style.display = "none"; return; }
+      const r = new FileReader();
+      r.onload = (ev) => { photoPreview.src = ev.target.result; photoPreview.style.display = "block"; };
+      r.readAsDataURL(file);
+    });
+
+    function setMineFilter(val) {
+      if (val && !currentUser) { openAuthModal("login"); return showToast("Login first to view My Reports."); }
+      mineOnly = val;
+      document.getElementById("btnAllComplaints").className = val ? "btn btn-ghost btn-sm" : "btn btn-sm";
+      document.getElementById("btnMyComplaints").className = val ? "btn btn-sm" : "btn btn-ghost btn-sm";
+      loadAndRender();
+    }
+
+    function switchTab(tab) {
+      document.getElementById("tabCitizen").classList.toggle("active", tab === "citizen");
+      document.getElementById("tabAdmin").classList.toggle("active", tab === "admin");
+      document.getElementById("citizenView").classList.toggle("hidden", tab !== "citizen");
+      document.getElementById("adminView").classList.toggle("hidden", tab !== "admin");
+      loadAndRender().then(() => setTimeout(refreshMaps, 120));
+    }
+
+    function openAuthModal(mode = "login", clear = false) {
+      setAuthMode(mode);
+      if (clear) { document.getElementById("authEmail").value = ""; document.getElementById("authPass").value = ""; }
+      document.getElementById("authModal").classList.remove("hidden");
+    }
+    function closeAuthModal() { document.getElementById("authModal").classList.add("hidden"); }
+    function setAuthMode(mode) {
+      authMode = mode;
+      document.getElementById("authTitle").textContent = mode === "login" ? "Login" : "Sign Up (Citizen)";
+      document.getElementById("nameWrap").classList.toggle("hidden", mode === "login");
+      document.getElementById("modeLoginBtn").className = mode === "login" ? "btn btn-sm" : "btn btn-ghost btn-sm";
+      document.getElementById("modeSignupBtn").className = mode === "signup" ? "btn btn-sm" : "btn btn-ghost btn-sm";
+    }
+
+    document.getElementById("authForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const endpoint = authMode === "signup" ? "/api/register" : "/api/login";
+      const res = await api(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: document.getElementById("authName").value.trim(),
+          email: document.getElementById("authEmail").value.trim(),
+          password: document.getElementById("authPass").value
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) return alert(data.error || "Authentication failed");
+      currentUser = data.user;
+      closeAuthModal();
+      showToast(currentUser.is_admin ? "Admin login successful!" : `Welcome, ${currentUser.name}!`);
+      if (currentUser.is_admin) switchTab("admin");
+      else await loadAndRender();
+    });
+
+    async function logout() {
+      await api("/api/logout", { method: "POST" }).catch(() => {});
+      currentUser = null;
+      mineOnly = false;
+      document.getElementById("btnAllComplaints").className = "btn btn-sm";
+      document.getElementById("btnMyComplaints").className = "btn btn-ghost btn-sm";
+      showToast("Logged out.");
+      await loadAndRender();
+    }
+
+    document.getElementById("complaintForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!currentUser) { openAuthModal("login"); return showToast("Login first to submit a complaint."); }
+      const fd = new FormData();
+      fd.append("title", document.getElementById("title").value.trim());
+      fd.append("issue_type", document.getElementById("issueType").value);
+      fd.append("description", document.getElementById("description").value.trim());
+      fd.append("lat", document.getElementById("lat").value);
+      fd.append("lng", document.getElementById("lng").value);
+      if (photoInput.files[0]) fd.append("photo", photoInput.files[0]);
+
+      const res = await api("/api/complaints", { method: "POST", body: fd });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) return alert(data.error || "Failed to submit");
+      e.target.reset(); photoPreview.style.display = "none"; photoPreview.src = "";
+      if (tempPin && citizenMap) { citizenMap.removeLayer(tempPin); tempPin = null; }
+      showToast("Saved to SQLite database!");
+      await loadAndRender();
+    });
+
+    async function updateStatus(id, status) {
+      const res = await api(`/api/complaints/${id}/status`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) return alert(data.error || "Status update failed");
+      showToast(`Status updated to ${status}`);
+      await loadAndRender();
+    }
+
+    function openLightbox(src) { document.getElementById("lightboxImg").src = src; document.getElementById("lightbox").classList.remove("hidden"); }
+    const markerColor = (s) => s === "High" ? "#ef4444" : s === "Medium" ? "#f59e0b" : "#10b981";
+
+    async function loadMe() {
+      try {
+        const res = await api("/api/me");
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        currentUser = data.user || null;
+        document.getElementById("apiBanner").classList.add("hidden");
+      } catch {
+        currentUser = null;
+        const b = document.getElementById("apiBanner");
+        b.textContent = "Backend API (/api/me) reachable illa. Flask server (http://127.0.0.1:5000) run aagudha nu check pannunga.";
+        b.classList.remove("hidden");
+      }
+    }
+
+    async function loadAndRender() {
+      const q = encodeURIComponent(document.getElementById("adminSearch")?.value || "");
+      const status = encodeURIComponent(document.getElementById("adminStatusFilter")?.value || "All");
+      const mineParam = mineOnly ? "&mine=1" : "";
+
+      let citizenComplaints = [];
+      try {
+        const [cRes, aRes] = await Promise.all([
+          api(`/api/complaints?q=${q}&status=${status}${mineParam}`),
+          api(`/api/complaints?q=${q}&status=${status}`)
+        ]);
+        if (cRes.ok) citizenComplaints = await cRes.json();
+        if (aRes.ok) complaints = await aRes.json();
+      } catch {
+        // Keep previous state without crashing UI
+      }
+
+      const bar = document.getElementById("authBar");
+      bar.innerHTML = currentUser
+        ? `<span class="pill">${currentUser.name} (${currentUser.is_admin ? "Admin" : "Citizen"})</span><button class="btn btn-ghost btn-sm" onclick="logout()">Logout</button>`
+        : `<button class="btn btn-sm" onclick="openAuthModal('login')">Login / Sign Up</button>`;
+      document.getElementById("citizenLoginNotice").classList.toggle("hidden", !!currentUser);
+
+      const adminOk = !!(currentUser && currentUser.is_admin);
+      document.getElementById("adminLocked").classList.toggle("hidden", adminOk);
+      document.getElementById("adminContent").classList.toggle("hidden", !adminOk);
+
+      initMaps();
+      if (citizenMap) {
+        citizenMarkers.forEach(m => citizenMap.removeLayer(m));
+        citizenMarkers = [];
+      }
+      if (adminMap) {
+        adminMarkers.forEach(m => adminMap.removeLayer(m));
+        adminMarkers = [];
+      }
+
+      document.getElementById("citizenList").innerHTML = citizenComplaints.map(c => {
+        if (citizenMap) {
+          citizenMarkers.push(L.circleMarker([c.lat, c.lng], { radius: 8, color: markerColor(c.severity), fillColor: markerColor(c.severity), fillOpacity: 0.85 })
+            .addTo(citizenMap).bindPopup(`<b>${c.title}</b><br/>${c.issue_type} • ${c.status}`));
+        }
+        return `<div class="complaint"><div class="badges"><span class="badge">${c.issue_type}</span><span class="badge sev-${c.severity}">${c.severity}</span><span class="badge">${c.status}</span></div><strong>${c.title}</strong> <small style="color:var(--muted);">— ${c.reporter_name}</small><p style="margin:6px 0; font-size:13px; color:#cbd5e1;">${c.description}</p>${c.photo_url ? `<img class="thumb" src="${c.photo_url}" onclick="openLightbox('${c.photo_url}')" alt="Road damage" />` : ""}</div>`;
+      }).join("") || `<p style="color:var(--muted); font-size:13px;">No complaints found.</p>`;
+
+      if (adminOk) {
+        document.getElementById("stTotal").textContent = complaints.length;
+        document.getElementById("stPending").textContent = complaints.filter(c => c.status === "Pending").length;
+        document.getElementById("stReview").textContent = complaints.filter(c => c.status === "Under Review").length;
+        document.getElementById("stResolved").textContent = complaints.filter(c => c.status === "Resolved").length;
+        document.getElementById("adminList").innerHTML = complaints.map(c => {
+          if (adminMap) {
+            adminMarkers.push(L.circleMarker([c.lat, c.lng], { radius: 9, color: markerColor(c.severity), fillColor: markerColor(c.severity), fillOpacity: 0.9 })
+              .addTo(adminMap).bindPopup(`<b>${c.title}</b><br/>By ${c.reporter_name}<br/>Status: ${c.status}`));
+          }
+          return `<div class="complaint"><div class="badges"><span class="badge">${c.issue_type}</span><span class="badge sev-${c.severity}">${c.severity}</span><span class="badge">${c.status}</span></div><strong>${c.title}</strong> <small style="color:var(--muted);">— ${c.reporter_name}</small><p style="margin:6px 0; font-size:13px; color:#cbd5e1;">${c.description}</p>${c.photo_url ? `<img class="thumb" src="${c.photo_url}" onclick="openLightbox('${c.photo_url}')" alt="Road damage" />` : ""}<label style="margin-top:8px;">Update Status</label><select onchange="updateStatus(${c.id}, this.value)" style="margin-bottom:0;"><option ${c.status === "Pending" ? "selected" : ""}>Pending</option><option ${c.status === "Under Review" ? "selected" : ""}>Under Review</option><option ${c.status === "Resolved" ? "selected" : ""}>Resolved</option></select></div>`;
+        }).join("") || `<p style="color:var(--muted); font-size:13px;">No complaints match the filter.</p>`;
+        setTimeout(refreshMaps, 120);
+      }
+    }
+
+    loadMe().then(loadAndRender);
+  </script>
+</body>
+</html>
